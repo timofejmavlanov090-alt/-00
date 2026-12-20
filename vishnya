@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiramisu Maestro</title>
+    <style>
+        :root {
+            --bg-color: #fdf6e3;
+            --primary: #6f4e37; /* Coffee */
+            --secondary: #d2b48c; /* Tan */
+            --accent: #e74c3c; /* Strawberry */
+            --cream: #fffdd0;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: #333;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            width: 800px;
+            height: 600px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            display: grid;
+            grid-template-columns: 250px 1fr 250px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Left Panel: Ingredients & Tools */
+        .panel {
+            padding: 20px;
+            background: #fafafa;
+            border-right: 1px solid #eee;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .right-panel {
+            border-left: 1px solid #eee;
+            border-right: none;
+        }
+
+        h2 { margin-top: 0; font-size: 1.2rem; color: var(--primary); text-align: center;}
+
+        .btn-tool {
+            background: white;
+            border: 2px solid var(--secondary);
+            border-radius: 10px;
+            padding: 15px;
+            cursor: pointer;
+            font-size: 1.5rem;
+            transition: transform 0.1s, background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .btn-tool:hover { background: var(--cream); }
+        .btn-tool:active { transform: scale(0.95); }
+        .btn-tool span { font-size: 1rem; font-weight: bold; color: #555; }
+
+        /* Center: Workspace */
+        .workspace {
+            position: relative;
+            background: url('data:image/svg+xml;utf8,<svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><circle cx="2" cy="2" r="1" fill="%23eee"/></svg>');
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 50px;
+        }
+
+        /* The Plate and Dessert */
+        #plate {
+            width: 200px;
+            height: 40px;
+            background: #ddd;
+            border-radius: 50%;
+            position: relative;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+            z-index: 1;
+        }
+
+        #dessert-stack {
+            position: absolute;
+            bottom: 15px;
+            width: 160px;
+            display: flex;
+            flex-direction: column-reverse; /* Build upwards */
+            align-items: center;
+            z-index: 2;
+        }
+
+        .layer {
+            width: 140px;
+            height: 20px;
+            border-radius: 5px;
+            margin-bottom: -5px;
+            animation: dropIn 0.3s ease-out;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.8rem;
+        }
+
+        @keyframes dropIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .layer.biscuit { background: #d4a373; border: 2px solid #a97142; }
+        .layer.biscuit.soggy { background: #5c4033; opacity: 0.8; } /* Over-soaked */
+        .layer.cream { background: #fffdd0; border: 1px solid #e6e6ac; height: 25px; width: 150px; }
+        .layer.topping { background: transparent; height: 30px; font-size: 1.5rem; }
+        .layer.cocoa { background: rgba(62, 39, 35, 0.8); width: 140px; height: 10px; border-radius: 5px 5px 0 0; }
+
+        /* Soaking Mini-game Overlay */
+        #soaking-zone {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 60px;
+            background: rgba(0,0,0,0.8);
+            border-radius: 30px;
+            display: none; /* Hidden by default */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            color: white;
+        }
+
+        #soak-bar-container {
+            width: 160px;
+            height: 10px;
+            background: #555;
+            border-radius: 5px;
+            position: relative;
+            margin-top: 10px;
+        }
+
+        #soak-target {
+            position: absolute;
+            left: 30%;
+            width: 40%; /* Target zone size */
+            height: 100%;
+            background: var(--success);
+            opacity: 0.6;
+        }
+
+        #soak-cursor {
+            position: absolute;
+            left: 0;
+            top: -5px;
+            width: 4px;
+            height: 20px;
+            background: white;
+            transition: left 0.1s linear;
+        }
+
+        /* UI Elements */
+        .customer-bubble {
+            background: white;
+            border: 2px solid var(--primary);
+            padding: 10px;
+            border-radius: 15px 15px 15px 0;
+            margin-bottom: 20px;
+            max-width: 80%;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .order-list {
+            list-style: none;
+            padding: 0;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+        .order-list li::before { content: "• "; color: var(--primary); }
+
+        #stats {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        #message-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            text-align: center;
+        }
+        
+        .hidden { display: none !important; }
+
+        .action-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        /* Upgrades Shop */
+        .upgrade-item {
+            background: #fff;
+            border: 1px solid #ccc;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            opacity: 0.7;
+        }
+        .upgrade-item.affordable { opacity: 1; border-color: var(--success); }
+        .upgrade-item.purchased { background: #e8f5e9; border-color: var(--success); text-decoration: line-through; }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Start Screen -->
+    <div id="message-overlay">
+        <h1 style="color: var(--primary); font-size: 3rem;">☕ Tiramisu Maestro 🍰</h1>
+        <p>Вы — новый кондитер в лучшей кофейне Рима.</p>
+        <p>Собирайте десерты, следите за пропиткой печенья и удовлетворяйте клиентов!</p>
+        <button class="action-btn" onclick="startGame()">Начать работу</button>
+    </div>
+
+    <!-- Shop Screen -->
+    <div id="shop-overlay" class="hidden" style="position:absolute; top:0; left:0; width:100%; height:100%; background:white; z-index:150; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+        <h2>Кухня закрыта. Время улучшений!</h2>
+        <p>Ваши деньги: <span id="shop-money">0</span> €</p>
+        <div id="upgrades-list" style="width: 60%;">
+            <!-- Upgrades injected via JS -->
+        </div>
+        <button class="action-btn" onclick="nextDay()">Следующий день</button>
+    </div>
+
+    <!-- Left Panel: Actions -->
+    <div class="panel">
+        <h2>Ингредиенты</h2>
+        <button class="btn-tool" onclick="startSoaking()">
+            🍪 Печенье <span>Обмакнуть</span>
+        </button>
+        <button class="btn-tool" onclick="addLayer('cream')">
+            🧀 Крем <span>Маскарпоне</span>
+        </button>
+        <button class="btn-tool" onclick="addLayer('strawberry')">
+            🍓 Клубника <span>Добавить</span>
+        </button>
+        <button class="btn-tool" onclick="addLayer('cocoa')">
+            🍫 Какао <span>Посыпать</span>
+        </button>
+        <div style="margin-top: auto; font-size: 0.8rem; color: #777;">
+            Совет: Не держите печенье в кофе слишком долго!
+        </div>
+    </div>
+
+    <!-- Center: Game Area -->
+    <div class="workspace">
+        <!-- Customer Order -->
+        <div class="customer-bubble" id="customer-order">
+            <strong>Заказ #<span id="order-id">1</span></strong>
+            <ul class="order-list" id="order-details">
+                <!-- Details -->
+            </ul>
+        </div>
+
+        <!-- Soaking Mini-game UI -->
+        <div id="soaking-zone">
+            <span>Опускаем в эспрессо...</span>
+            <div id="soak-bar-container">
+                <div id="soak-target"></div>
+                <div id="soak-cursor"></div>
+            </div>
+            <small>Нажми ПРОБЕЛ или кликни, чтобы остановить!</small>
+        </div>
+
+        <!-- The Dessert -->
+        <div id="dessert-stack"></div>
+        <div id="plate"></div>
+        
+        <button id="serve-btn" class="action-btn" style="margin-top: 20px; background: var(--success);" onclick="serveOrder()">Готово! Подать 💸</button>
+        <button class="action-btn" style="background: var(--danger); margin-top: 10px;" onclick="resetPlate()">Сброс 🗑️</button>
+    </div>
+
+    <!-- Right Panel: Stats -->
+    <div class="panel right-panel">
+        <h2>Статистика</h2>
+        <div id="stats">
+            Деньги: <span id="money-display">0</span> €<br>
+            День: <span id="day-display">1</span><br>
+            Репутация: <span id="rep-display">0</span>%
+        </div>
+        <hr>
+        <h3>Текущий рецепт:</h3>
+        <div id="current-recipe-view" style="font-size: 0.9rem; color: #555;">
+            Пусто...
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Game State ---
+    const state = {
+        money: 0,
+        day: 1,
+        reputation: 100,
+        currentOrder: null,
+        plate: [], // Array of layers added
+        isSoaking: false,
+        soakCursorPos: 0,
+        soakDirection: 1,
+        soakInterval: null,
+        upgrades: {
+            wideTarget: false, // Wider soaking zone
+            fastMixer: false   // Faster cream application (visual only for now)
+        }
+    };
+
+    // --- Configuration ---
+    const RECIPES = [
+        { name: "Классика", ingredients: ['biscuit', 'cream', 'biscuit', 'cream', 'cocoa'], price: 10 },
+        { name: "Ягодный взрыв", ingredients: ['biscuit', 'cream', 'strawberry', 'biscuit', 'cream', 'cocoa'], price: 15 },
+        { name: "Двойной кофе", ingredients: ['biscuit', 'biscuit', 'cream', 'biscuit', 'biscuit', 'cream', 'cocoa'], price: 12 },
+        { name: "Легкий", ingredients: ['biscuit', 'cream', 'biscuit', 'cream'], price: 8 } // No cocoa
+    ];
+
+    // --- Core Functions ---
+
+    function startGame() {
+        document.getElementById('message-overlay').classList.add('hidden');
+        generateOrder();
+        updateUI();
+    }
+
+    function generateOrder() {
+        // Pick random recipe based on difficulty (day)
+        const maxIndex = Math.min(RECIPES.length - 1, Math.floor(state.day / 2) + 1);
+        const recipe = RECIPES[Math.floor(Math.random() * (maxIndex + 1))];
+        
+        state.currentOrder = { ...recipe };
+        state.plate = [];
+        
+        // Render Order
+        document.getElementById('order-id').innerText = Math.floor(Math.random() * 1000);
+        const list = document.getElementById('order-details');
+        list.innerHTML = '';
+        
+        // Summarize ingredients for display
+        const counts = {};
+        recipe.ingredients.forEach(i => counts[i] = (counts[i] || 0) + 1);
+        
+        for (const [ing, count] of Object.entries(counts)) {
+            const li = document.createElement('li');
+            let name = ing;
+            if(ing === 'biscuit') name = 'Савоярди';
+            if(ing === 'cream') name = 'Крем';
+            if(ing === 'cocoa') name = 'Какао';
+            if(ing === 'strawberry') name = 'Клубника';
+            li.innerText = `${name}: ${count} шт.`;
+            list.appendChild(li);
+        }
+
+        resetPlateVisuals();
+    }
+
+    // --- Mechanics: Soaking (The Mini-game) ---
+
+    function startSoaking() {
+        if (state.isSoaking) return;
+        state.isSoaking = true;
+        
+        const zone = document.getElementById('soaking-zone');
+        const cursor = document.getElementById('soak-cursor');
+        const target = document.getElementById('soak-target');
+        
+        zone.style.display = 'flex';
+        state.soakCursorPos = 0;
+        state.soakDirection = 1;
+        
+        // Adjust difficulty based on upgrades
+        const targetWidth = state.upgrades.wideTarget ? 60 : 30; // %
+        const targetLeft = state.upgrades.wideTarget ? 20 : 30; // %
+        target.style.width = targetWidth + '%';
+        target.style.left = targetLeft + '%';
+
+        // Animation Loop
+        state.soakInterval = setInterval(() => {
+            state.soakCursorPos += 2 * state.soakDirection;
+            if (state.soakCursorPos >= 100 || state.soakCursorPos <= 0) state.soakDirection *= -1;
+            cursor.style.left = state.soakCursorPos + '%';
+        }, 20);
+
+        // Input handler
+        const stopSoak = () => {
+            if (!state.isSoaking) return;
+            clearInterval(state.soakInterval);
+            state.isSoaking = false;
+            zone.style.display = 'none';
+            
+            // Calculate Result
+            // Target is roughly 30-60% (or 20-80% with upgrade)
+            const inZone = (state.soakCursorPos >= targetLeft && state.soakCursorPos <= targetLeft + targetWidth);
+            
+            addLayer('biscuit', inZone ? 'perfect' : 'bad');
+            
+            // Cleanup listener
+            document.removeEventListener('keydown', keyHandler);
+            document.removeEventListener('click', clickHandler);
+        };
+
+        const keyHandler = (e) => { if(e.code === 'Space') stopSoak(); };
+        const clickHandler = () => stopSoak();
+
+        document.addEventListener('keydown', keyHandler);
+        document.addEventListener('click', clickHandler);
+    }
+
+    // --- Mechanics: Building the Cake ---
+
+    function addLayer(type, quality = 'normal') {
+        if (state.plate.length > 10) return; // Max height
+
+        const layerObj = { type: type, quality: quality };
+        state.plate.push(layerObj);
+
+        // Visuals
+        const stack = document.getElementById('dessert-stack');
+        const div = document.createElement('div');
+        div.className = `layer ${type}`;
+        
+        if (type === 'biscuit') {
+            if (quality === 'bad') {
+                div.classList.add('soggy');
+                div.innerText = "💧"; // Visual cue for bad soak
+            } else {
+                div.innerText = "🍪";
+            }
+        } else if (type === 'cream') {
+            div.innerText = "";
+        } else if (type === 'strawberry') {
+            div.innerText = "🍓";
+        } else if (type === 'cocoa') {
+            // Cocoa covers everything, usually last
+        }
+
+        stack.appendChild(div);
+        updateRecipeView();
+    }
+
+    function resetPlate() {
+        state.plate = [];
+        resetPlateVisuals();
+        updateRecipeView();
+    }
+
+    function resetPlateVisuals() {
+        document.getElementById('dessert-stack').innerHTML = '';
+    }
+
+    function updateRecipeView() {
+        const view = document.getElementById('current-recipe-view');
+        if (state.plate.length === 0) {
+            view.innerText = "Пусто...";
+            return;
+        }
+        
+        // Simple representation
+        let txt = state.plate.map(p => {
+            if(p.type === 'biscuit') return p.quality === 'bad' ? '🍪(вода)' : '🍪';
+            if(p.type === 'cream') return '🧀';
+            if(p.type === 'strawberry') return '🍓';
+            if(p.type === 'cocoa') return '🍫';
+        }).join(' ');
+        
+        view.innerText = txt;
+    }
+
+    // --- Evaluation & Economy ---
+
+    function serveOrder() {
+        if (!state.currentOrder) return;
+
+        const order = state.currentOrder;
+        const plate = state.plate;
+        
+        let score = 100;
+        let feedback = "";
+
+        // 1. Check Length
+        if (plate.length !== order.ingredients.length) {
+            score -= 30;
+            feedback += "Неверное кол-во слоев. ";
+        }
+
+        // 2. Check Sequence & Quality
+        let badBiscuits = 0;
+        for (let i = 0; i < Math.max(plate.length, order.ingredients.length); i++) {
+            if (!plate[i] || !order.ingredients[i]) {
+                score -= 10; continue;
+            }
+            
+            if (plate[i].type !== order.ingredients[i]) {
+                score -= 20;
+                feedback += "Перепутаны ингредиенты. ";
+                break; // Major fail
+            }
+
+            if (plate[i].type === 'biscuit' && plate[i].quality === 'bad') {
+                badBiscuits++;
+            }
+        }
+
+        if (badBiscuits > 0) {
+            score -= (badBiscuits * 15);
+            feedback += "Печенье размокло! ";
+        }
+
+        // Payout
+        let tip = 0;
+        if (score >= 80) {
+            tip = Math.floor(order.price * 0.5);
+            feedback = "Отлично!";
+            state.reputation = Math.min(100, state.reputation + 5);
+        } else if (score >= 50) {
+            feedback = "Нормально.";
+            state.reputation = Math.max(0, state.reputation - 2);
+        } else {
+            tip = 0;
+            feedback = "Ужасно!";
+            state.reputation = Math.max(0, state.reputation - 10);
+        }
+
+        const totalEarned = order.price + tip;
+        state.money += totalEarned;
+
+        alert(`Заказ выполнен!\nОценка: ${score}/100\n${feedback}\nЗаработано: ${totalEarned}€ (Чаевые: ${tip}€)`);
+
+        // Progression Logic
+        if (state.reputation <= 0) {
+            alert("Вас уволили! Игра окончена.");
+            location.reload();
+        } else {
+            // Every 5 orders, go to shop
+            if (state.day % 5 === 0) {
+                openShop();
+            } else {
+                state.day++;
+                generateOrder();
+                updateUI();
+            }
+        }
+    }
+
+    // --- Shop System ---
+
+    function openShop() {
+        const overlay = document.getElementById('shop-overlay');
+        overlay.classList.remove('hidden');
+        document.getElementById('shop-money').innerText = state.money;
+        
+        const list = document.getElementById('upgrades-list');
+        list.innerHTML = '';
+
+        const upgradesData = [
+            { id: 'wideTarget', name: 'Широкая чашка', desc: 'Легче попадать в зону пропитки', cost: 50 },
+            { id: 'fastMixer', name: 'Электро-венчик', desc: 'Крем наносится красивее (косметика)', cost: 30 }
+        ];
+
+        upgradesData.forEach(u => {
+            const div = document.createElement('div');
+            const bought = state.upgrades[u.id];
+            div.className = `upgrade-item ${bought ? 'purchased' : (state.money >= u.cost ? 'affordable' : '')}`;
+            div.innerHTML = `<strong>${u.name}</strong> (${u.cost}€)<br><small>${u.desc}</small>`;
+            
+            if (!bought) {
+                div.onclick = () => buyUpgrade(u.id, u.cost);
+            }
+            list.appendChild(div);
+        });
+    }
+
+    function buyUpgrade(id, cost) {
+        if (state.money >= cost && !state.upgrades[id]) {
+            state.money -= cost;
+            state.upgrades[id] = true;
+            document.getElementById('shop-money').innerText = state.money;
+            openShop(); // Refresh UI
+        }
+    }
+
+    function nextDay() {
+        document.getElementById('shop-overlay').classList.add('hidden');
+        state.day++;
+        generateOrder();
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('money-display').innerText = state.money;
+        document.getElementById('day-display').innerText = state.day;
+        document.getElementById('rep-display').innerText = state.reputation;
+    }
+
+</script>
+
+</body>
+</html>
